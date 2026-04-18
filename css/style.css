@@ -50,6 +50,41 @@ body {
     to { width: 100%; }
 }
 
+@keyframes scaleIn {
+    0% {
+        transform: scale(0);
+        opacity: 0;
+    }
+    50% {
+        transform: scale(1.2);
+    }
+    100% {
+        transform: scale(1);
+        opacity: 1;
+    }
+}
+
+@keyframes drawCheck {
+    0% {
+        stroke-dashoffset: 30;
+    }
+    100% {
+        stroke-dashoffset: 0;
+    }
+}
+
+@keyframes fadeOutScale {
+    0% {
+        opacity: 1;
+        transform: scale(1);
+    }
+    100% {
+        opacity: 0;
+        transform: scale(0.8);
+        visibility: hidden;
+    }
+}
+
 .fade-in {
     animation: fadeIn 0.6s ease-in-out;
 }
@@ -412,6 +447,134 @@ body {
     animation: spin 0.8s linear infinite;
 }
 
+/* ========== SUCCESS OVERLAY WITH BLUR ========== */
+.success-overlay {
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    background: rgba(0, 0, 0, 0.7);
+    backdrop-filter: blur(8px);
+    z-index: 2000;
+    display: none;
+    justify-content: center;
+    align-items: center;
+    animation: fadeIn 0.4s ease-out;
+}
+
+.checkmark-container {
+    text-align: center;
+    animation: scaleIn 0.5s cubic-bezier(0.68, -0.55, 0.265, 1.55);
+}
+
+.checkmark-circle {
+    width: 100px;
+    height: 100px;
+    background: linear-gradient(135deg, #00c853, #00e676);
+    border-radius: 50%;
+    margin: 0 auto 25px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    box-shadow: 0 0 30px rgba(0, 200, 83, 0.6);
+}
+
+.checkmark-check {
+    width: 50px;
+    height: 25px;
+    border-left: 6px solid white;
+    border-bottom: 6px solid white;
+    transform: rotate(-45deg) translate(5px, -5px);
+    animation: drawCheck 0.4s ease-out 0.2s both;
+}
+
+.success-overlay h2 {
+    font-size: 28px;
+    margin-bottom: 10px;
+    color: #00e676;
+    font-weight: 800;
+}
+
+.success-overlay p {
+    font-size: 16px;
+    opacity: 0.9;
+}
+
+/* ========== ERROR OVERLAY WITH BLUR ========== */
+.error-overlay {
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    background: rgba(0, 0, 0, 0.7);
+    backdrop-filter: blur(8px);
+    z-index: 2000;
+    display: none;
+    justify-content: center;
+    align-items: center;
+    animation: fadeIn 0.4s ease-out;
+}
+
+.error-container {
+    text-align: center;
+    animation: scaleIn 0.5s cubic-bezier(0.68, -0.55, 0.265, 1.55);
+}
+
+.error-circle {
+    width: 100px;
+    height: 100px;
+    background: linear-gradient(135deg, #d32f2f, #f44336);
+    border-radius: 50%;
+    margin: 0 auto 25px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    box-shadow: 0 0 30px rgba(244, 67, 54, 0.6);
+}
+
+.error-x {
+    position: relative;
+    width: 50px;
+    height: 50px;
+}
+
+.error-x::before,
+.error-x::after {
+    content: '';
+    position: absolute;
+    width: 50px;
+    height: 6px;
+    background: white;
+    border-radius: 3px;
+    top: 50%;
+    left: 0;
+}
+
+.error-x::before {
+    transform: rotate(45deg);
+    animation: drawCheck 0.3s ease-out 0.1s both;
+}
+
+.error-x::after {
+    transform: rotate(-45deg);
+    animation: drawCheck 0.3s ease-out 0.2s both;
+}
+
+.error-overlay h2 {
+    font-size: 28px;
+    margin-bottom: 10px;
+    color: #f44336;
+    font-weight: 800;
+}
+
+.error-overlay p {
+    font-size: 16px;
+    opacity: 0.9;
+    margin-bottom: 25px;
+}
+
 /* Results Container */
 .results-container {
     display: grid;
@@ -541,7 +704,7 @@ body {
     max-height: 80vh;
     display: flex;
     flex-direction: column;
-    animation: fadeUp 0.3s ease;
+    animation: scaleIn 0.3s ease;
 }
 
 .modal-header {
@@ -609,35 +772,6 @@ body {
     transform: translateX(0);
 }
 
-/* Skeleton Loading */
-.skeleton {
-    background: linear-gradient(90deg, rgba(255,255,255,0.06) 25%, rgba(255,255,255,0.15) 50%, rgba(255,255,255,0.06) 75%);
-    background-size: 1000px 100%;
-    animation: shimmer 1.5s infinite;
-    border-radius: 24px;
-    height: 200px;
-}
-
-/* Scrollbar */
-::-webkit-scrollbar {
-    width: 8px;
-    height: 8px;
-}
-
-::-webkit-scrollbar-track {
-    background: rgba(255,255,255,0.1);
-    border-radius: 10px;
-}
-
-::-webkit-scrollbar-thumb {
-    background: rgba(45,127,158,0.7);
-    border-radius: 10px;
-}
-
-::-webkit-scrollbar-thumb:hover {
-    background: #2d7f9e;
-}
-
 /* Responsive */
 @media (max-width: 768px) {
     .container { padding: 10px; }
@@ -650,6 +784,11 @@ body {
     .input-group { flex-direction: column; border-radius: 30px; padding: 15px; }
     #urlInput { width: 100%; text-align: center; }
     .modal-content { width: 95%; }
+    .checkmark-circle { width: 70px; height: 70px; }
+    .checkmark-check { width: 35px; height: 18px; border-width: 4px; }
+    .error-circle { width: 70px; height: 70px; }
+    .error-x { width: 35px; height: 35px; }
+    .error-x::before, .error-x::after { width: 35px; height: 5px; }
 }
 
 @media (max-width: 480px) {

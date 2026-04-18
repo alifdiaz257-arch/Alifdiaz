@@ -1,4 +1,9 @@
-// DOM Elements
+// ============================================
+// ZEX WEB SCRAPER - ULTIMATE EDITION
+// WITH CHECKMARK & ERROR ANIMATIONS
+// ============================================
+
+// DOM Elementn
 const urlInput = document.getElementById('urlInput');
 const scrapeBtn = document.getElementById('scrapeBtn');
 const resultsContainer = document.getElementById('resultsContainer');
@@ -23,25 +28,58 @@ const modalCloseBtn = document.getElementById('modalCloseBtn');
 const modalCopyBtn = document.getElementById('modalCopyBtn');
 const notification = document.getElementById('notification');
 
-// Global Variables
+// Overlay Elements
+const successOverlay = document.getElementById('successOverlay');
+const errorOverlay = document.getElementById('errorOverlay');
+const successDetail = document.getElementById('successDetail');
+const errorTitleElem = document.getElementById('errorTitle');
+const errorMessageElem = document.getElementById('errorMessage');
+const errorCloseBtn = document.getElementById('errorCloseBtn');
+
 let scrapedData = [];
 let currentModalScript = '';
 
-// Proxy URLs
-const PROXY_URLS = [
-    'https://api.allorigins.win/get?url=',
-    'https://corsproxy.io/?url='
+// ========== PROXY SERVICES ==========
+const PROXY_SERVICES = [
+    {
+        name: 'AllOrigins',
+        buildUrl: (url) => `https://api.allorigins.win/get?url=${encodeURIComponent(url)}`,
+        parse: (data) => typeof data === 'object' ? data.contents : data
+    },
+    {
+        name: 'CORS Proxy.io',
+        buildUrl: (url) => `https://corsproxy.io/?url=${encodeURIComponent(url)}`,
+        parse: (data) => typeof data === 'string' ? data : (data.contents || data)
+    },
+    {
+        name: 'CORS Anywhere',
+        buildUrl: (url) => `https://cors-anywhere.herokuapp.com/${url}`,
+        parse: (data) => typeof data === 'string' ? data : (data.contents || data)
+    },
+    {
+        name: 'ThingProxy',
+        buildUrl: (url) => `https://thingproxy.freeboard.io/fetch/${encodeURIComponent(url)}`,
+        parse: (data) => typeof data === 'string' ? data : (data.contents || data)
+    },
+    {
+        name: 'CodeTabs',
+        buildUrl: (url) => `https://api.codetabs.com/v1/proxy?quest=${encodeURIComponent(url)}`,
+        parse: (data) => typeof data === 'string' ? data : (data.contents || data)
+    },
+    {
+        name: 'CORS.sh',
+        buildUrl: (url) => `https://proxy.cors.sh/${url}`,
+        parse: (data) => typeof data === 'string' ? data : (data.contents || data)
+    }
 ];
 
-// Status Messages
-const statusMessages = [
-    'Membuka koneksi...',
-    'Mengambil HTML...',
-    'Parsing script...',
-    'Selesai!'
+const USER_AGENTS = [
+    'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/120.0.0.0 Safari/537.36',
+    'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 Firefox/121.0',
+    'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 Chrome/120.0.0.0 Safari/537.36'
 ];
 
-// Utility Functions
+// ========== UTILITIES ==========
 function showNotification(message, isError = false) {
     const msgSpan = document.getElementById('notificationMsg');
     const icon = notification.querySelector('i');
@@ -54,9 +92,7 @@ function showNotification(message, isError = false) {
         notification.style.background = 'rgba(45,127,158,0.95)';
     }
     notification.classList.add('show');
-    setTimeout(() => {
-        notification.classList.remove('show');
-    }, 2500);
+    setTimeout(() => notification.classList.remove('show'), 2500);
 }
 
 async function copyToClipboard(text, successMsg = 'Tersalin!') {
@@ -69,101 +105,146 @@ async function copyToClipboard(text, successMsg = 'Tersalin!') {
 }
 
 function updateStats() {
-    const total = scrapedData.length;
-    const external = scrapedData.filter(s => s.type === 'external').length;
-    const inline = scrapedData.filter(s => s.type === 'inline').length;
-    totalScriptsSpan.textContent = total;
-    externalCountSpan.textContent = external;
-    inlineCountSpan.textContent = inline;
+    totalScriptsSpan.textContent = scrapedData.length;
+    externalCountSpan.textContent = scrapedData.filter(s => s.type === 'external').length;
+    inlineCountSpan.textContent = scrapedData.filter(s => s.type === 'inline').length;
 }
 
-// Typing Effect
-async function updateStatusWithTyping(index) {
-    const text = statusMessages[index];
-    statusText.style.animation = 'none';
-    statusText.offsetHeight;
-    statusText.style.animation = 'typing 0.8s steps(30, end)';
-    statusText.textContent = text;
-    await new Promise(resolve => setTimeout(resolve, 800));
+// ========== SHOW SUCCESS CHECKMARK ==========
+function showSuccessOverlay(scriptCount) {
+    successDetail.textContent = `${scriptCount} script berhasil diekstrak!`;
+    successOverlay.style.display = 'flex';
+    
+    // Auto hide after 2.5 seconds with smooth fade
+    setTimeout(() => {
+        successOverlay.style.animation = 'fadeOutScale 0.5s ease-out forwards';
+        setTimeout(() => {
+            successOverlay.style.display = 'none';
+            successOverlay.style.animation = '';
+        }, 500);
+    }, 2500);
 }
 
-// Progress Bar Update
-function updateProgress(percent) {
-    progressBar.style.width = `${percent}%`;
+// ========== SHOW ERROR OVERLAY ==========
+function showErrorOverlay(message) {
+    errorMessageElem.textContent = message;
+    errorOverlay.style.display = 'flex';
 }
 
-// Fetch with Proxy
-async function fetchWithProxy(url, retryCount = 0) {
-    for (let i = 0; i < PROXY_URLS.length; i++) {
+function hideErrorOverlay() {
+    errorOverlay.style.animation = 'fadeOutScale 0.3s ease-out forwards';
+    setTimeout(() => {
+        errorOverlay.style.display = 'none';
+        errorOverlay.style.animation = '';
+    }, 300);
+}
+
+errorCloseBtn.addEventListener('click', hideErrorOverlay);
+errorOverlay.addEventListener('click', (e) => {
+    if (e.target === errorOverlay) hideErrorOverlay();
+});
+
+// ========== ULTIMATE FETCH ==========
+async function fetchWithUltimateProxy(url, retryCount = 0) {
+    for (let i = 0; i < PROXY_SERVICES.length; i++) {
+        const proxy = PROXY_SERVICES[i];
         try {
-            const proxyUrl = PROXY_URLS[i] + encodeURIComponent(url);
-            const controller = new AbortController();
-            const timeoutId = setTimeout(() => controller.abort(), 30000);
+            console.log(`🔄 Trying proxy [${i+1}/${PROXY_SERVICES.length}]: ${proxy.name}`);
             
-            const response = await fetch(proxyUrl, { signal: controller.signal });
+            const controller = new AbortController();
+            const timeoutId = setTimeout(() => controller.abort(), 25000);
+            
+            const proxyUrl = proxy.buildUrl(url);
+            const randomUA = USER_AGENTS[Math.floor(Math.random() * USER_AGENTS.length)];
+            
+            const response = await fetch(proxyUrl, {
+                signal: controller.signal,
+                headers: { 'User-Agent': randomUA }
+            });
+            
             clearTimeout(timeoutId);
             
-            if (!response.ok) continue;
+            if (!response.ok) {
+                console.warn(`⚠️ Proxy ${proxy.name} returned ${response.status}`);
+                continue;
+            }
             
-            const data = await response.json();
-            if (data.contents) {
-                return data.contents;
+            let data;
+            const contentType = response.headers.get('content-type');
+            if (contentType && contentType.includes('application/json')) {
+                data = await response.json();
+            } else {
+                data = await response.text();
+            }
+            
+            const html = proxy.parse(data);
+            
+            if (html && typeof html === 'string' && html.length > 100) {
+                console.log(`✅ SUCCESS with ${proxy.name}! (${html.length} bytes)`);
+                return html;
             }
         } catch (err) {
-            console.warn(`Proxy ${i + 1} failed:`, err);
+            console.warn(`❌ Proxy ${proxy.name} failed:`, err.message);
         }
+        
+        await new Promise(r => setTimeout(r, 500));
     }
-    throw new Error('Semua proxy gagal. CORS error atau website tidak merespon.');
+    
+    try {
+        console.log('🔄 Trying direct fetch...');
+        const directResponse = await fetch(url, {
+            headers: { 'User-Agent': USER_AGENTS[0] }
+        });
+        if (directResponse.ok) {
+            const html = await directResponse.text();
+            if (html.length > 100) return html;
+        }
+    } catch (e) {}
+    
+    throw new Error('CORS Error: Semua proxy gagal. Install CORS extension atau gunakan Live Server.');
 }
 
-// Extract Scripts from HTML
-function extractScripts(html) {
+// ========== EXTRACT SCRIPTS ==========
+function extractScripts(html, baseUrl) {
     const scripts = [];
     const parser = new DOMParser();
     const doc = parser.parseFromString(html, 'text/html');
     
-    // External scripts
-    const externalScripts = doc.querySelectorAll('script[src]');
-    externalScripts.forEach(script => {
+    doc.querySelectorAll('script[src]').forEach(script => {
         let src = script.getAttribute('src');
-        if (src && !src.startsWith('http')) {
-            // Resolve relative URLs (simplified)
-            src = new URL(src, urlInput.value).href;
+        if (src) {
+            try {
+                if (!src.startsWith('http')) {
+                    const urlObj = new URL(src, baseUrl);
+                    src = urlObj.href;
+                }
+                scripts.push({ type: 'external', src: src, content: null });
+            } catch (e) {
+                scripts.push({ type: 'external', src: src, content: null });
+            }
         }
-        scripts.push({
-            type: 'external',
-            src: src,
-            content: null
-        });
     });
     
-    // Inline scripts
-    const inlineScripts = doc.querySelectorAll('script:not([src])');
-    inlineScripts.forEach(script => {
+    doc.querySelectorAll('script:not([src])').forEach(script => {
         const content = script.innerHTML;
         if (content && content.trim().length > 0) {
-            scripts.push({
-                type: 'inline',
-                src: null,
-                content: content.trim()
-            });
+            scripts.push({ type: 'inline', src: null, content: content.trim() });
         }
     });
     
     return scripts;
 }
 
-// Fetch External Script Content
-async function fetchScriptContent(scriptUrl) {
+async function fetchExternalContent(scriptUrl) {
     try {
-        const content = await fetchWithProxy(scriptUrl);
+        const content = await fetchWithUltimateProxy(scriptUrl);
         return content.length > 10000 ? content.substring(0, 10000) + '\n... (truncated)' : content;
     } catch (err) {
-        return `// Gagal mengambil konten: ${err.message}`;
+        return `// Failed to fetch: ${err.message}`;
     }
 }
 
-// Main Scrape Function
+// ========== MAIN SCRAPE FUNCTION ==========
 async function scrapeWebsite() {
     const url = urlInput.value.trim();
     
@@ -172,40 +253,42 @@ async function scrapeWebsite() {
         return;
     }
     
-    if (!url.startsWith('http://') && !url.startsWith('https://')) {
+    if (!url.startsWith('http')) {
         showNotification('URL harus dimulai dengan http:// atau https://', true);
         return;
     }
     
-    // Show progress
     progressSection.style.display = 'block';
     resultsContainer.innerHTML = '';
     loadingSpinner.style.display = 'flex';
-    updateProgress(0);
+    progressBar.style.width = '0%';
+    
+    const steps = ['Membuka koneksi...', 'Mengambil HTML...', 'Parsing script...', 'Menganalisis...', 'Selesai!'];
+    let stepIndex = 0;
+    
+    const stepInterval = setInterval(() => {
+        if (stepIndex < steps.length) {
+            statusText.textContent = steps[stepIndex];
+            stepIndex++;
+        }
+    }, 800);
     
     try {
-        // Step 1: Opening connection
-        await updateStatusWithTyping(0);
-        updateProgress(20);
+        progressBar.style.width = '30%';
+        const html = await fetchWithUltimateProxy(url);
         
-        // Step 2: Fetch HTML
-        await updateStatusWithTyping(1);
-        updateProgress(50);
-        const html = await fetchWithProxy(url);
+        progressBar.style.width = '60%';
+        const scripts = extractScripts(html, url);
         
-        // Step 3: Parse scripts
-        await updateStatusWithTyping(2);
-        updateProgress(75);
-        const scripts = extractScripts(html);
+        progressBar.style.width = '75%';
+        statusText.textContent = 'Mengambil konten script...';
         
-        // Fetch external script contents
-        let processedCount = 0;
         for (let i = 0; i < scripts.length; i++) {
             if (scripts[i].type === 'external') {
-                scripts[i].content = await fetchScriptContent(scripts[i].src);
+                scripts[i].content = await fetchExternalContent(scripts[i].src);
             }
-            processedCount++;
-            updateProgress(75 + (processedCount / scripts.length) * 25);
+            const percent = 75 + (i / scripts.length) * 25;
+            progressBar.style.width = `${percent}%`;
         }
         
         scrapedData = scripts;
@@ -213,10 +296,12 @@ async function scrapeWebsite() {
         saveToHistory(url);
         renderCards();
         
-        // Step 4: Complete
-        await updateStatusWithTyping(3);
-        updateProgress(100);
-        showNotification(`Berhasil mengekstrak ${scrapedData.length} script!`);
+        progressBar.style.width = '100%';
+        statusText.textContent = 'Selesai!';
+        
+        // SHOW SUCCESS CHECKMARK WITH BLUR!
+        showSuccessOverlay(scrapedData.length);
+        showNotification(`✅ Berhasil! ${scrapedData.length} script ditemukan`);
         
         setTimeout(() => {
             progressSection.style.display = 'none';
@@ -224,71 +309,66 @@ async function scrapeWebsite() {
         
     } catch (error) {
         console.error('Scrape error:', error);
-        showNotification(`Error: ${error.message}`, true);
+        
+        // SHOW ERROR OVERLAY WITH X MARK!
+        showErrorOverlay(error.message);
+        showNotification(`❌ ${error.message}`, true);
+        
         progressSection.style.display = 'none';
         
-        if (error.message.includes('CORS') || error.message.includes('proxy')) {
-            showNotification('CORS Error: Coba gunakan website yang mendukung CORS atau gunakan VPN', true);
-        }
+        console.log('%c🔧 CORS SOLUTION:', 'color: #ff6600; font-size: 16px');
+        console.log('1. Install extension "CORS Unblock" di Chrome');
+        console.log('2. Gunakan Live Server (bukan file://)');
+        console.log('3. Jalankan Chrome dengan --disable-web-security');
     } finally {
+        clearInterval(stepInterval);
         loadingSpinner.style.display = 'none';
     }
 }
 
-// Render Cards with Filter & Search
+// ========== RENDER FUNCTIONS ==========
 function renderCards() {
-    let filteredData = [...scrapedData];
+    let filtered = [...scrapedData];
     
-    // Filter
     const filter = filterSelect.value;
-    if (filter === 'external') {
-        filteredData = filteredData.filter(s => s.type === 'external');
-    } else if (filter === 'inline') {
-        filteredData = filteredData.filter(s => s.type === 'inline');
+    if (filter === 'external') filtered = filtered.filter(s => s.type === 'external');
+    if (filter === 'inline') filtered = filtered.filter(s => s.type === 'inline');
+    
+    const search = searchInput.value.toLowerCase();
+    if (search) {
+        filtered = filtered.filter(s => 
+            (s.src && s.src.toLowerCase().includes(search)) ||
+            (s.content && s.content.toLowerCase().includes(search))
+        );
     }
     
-    // Search
-    const searchTerm = searchInput.value.toLowerCase();
-    if (searchTerm) {
-        filteredData = filteredData.filter(s => {
-            const urlMatch = s.src && s.src.toLowerCase().includes(searchTerm);
-            const contentMatch = s.content && s.content.toLowerCase().includes(searchTerm);
-            return urlMatch || contentMatch;
-        });
-    }
-    
-    if (filteredData.length === 0) {
-        resultsContainer.innerHTML = `
-            <div class="stat-card" style="grid-column:1/-1; text-align:center;">
-                <i class="fas fa-inbox"></i>
-                <p>Tidak ada script yang ditemukan</p>
-            </div>
-        `;
+    if (filtered.length === 0) {
+        resultsContainer.innerHTML = `<div class="stat-card" style="grid-column:1/-1;text-align:center;"><i class="fas fa-inbox"></i><p>Tidak ada script ditemukan</p></div>`;
         return;
     }
     
-    resultsContainer.innerHTML = filteredData.map((script, idx) => `
-        <div class="script-card" style="animation-delay: ${idx * 0.05}s">
+    resultsContainer.innerHTML = filtered.map((s, i) => `
+        <div class="script-card" style="animation-delay: ${i * 0.05}s">
             <div class="card-header">
-                <div class="script-type ${script.type}">
-                    <i class="fas ${script.type === 'external' ? 'fa-external-link-alt' : 'fa-file-code'}"></i>
-                    ${script.type === 'external' ? 'EXTERNAL' : 'INLINE'}
+                <div class="script-type ${s.type}">
+                    <i class="fas ${s.type === 'external' ? 'fa-external-link-alt' : 'fa-file-code'}"></i>
+                    ${s.type === 'external' ? 'EXTERNAL' : 'INLINE'}
                 </div>
             </div>
-            ${script.type === 'external' ? `
+            ${s.type === 'external' ? `
                 <div class="script-url">
                     <i class="fas fa-link"></i> 
-                    <a href="${script.src}" target="_blank">${script.src}</a>
+                    <a href="${s.src}" target="_blank">${escapeHtml(s.src)}</a>
                 </div>
             ` : ''}
             <div class="script-content">
-                <code>${escapeHtml(script.content || (script.type === 'external' ? '// Klik preview untuk melihat konten' : '// Kosong'))}</code>
+                <code>${escapeHtml(s.content || (s.type === 'external' ? '// Klik preview untuk melihat konten' : '// Kosong'))}</code>
             </div>
             <div class="card-actions">
-                <button class="btn-small" onclick="window.previewScript(${idx})">
+                <button class="btn-small" onclick="window.previewScript(${i})">
                     <i class="fas fa-eye"></i> Preview
                 </button>
-                <button class="btn-small" onclick="window.copySingleScript(${idx})">
+                <button class="btn-small" onclick="window.copySingleScript(${i})">
                     <i class="fas fa-copy"></i> Copy
                 </button>
             </div>
@@ -303,53 +383,49 @@ function escapeHtml(text) {
     return div.innerHTML;
 }
 
-// Global Functions for Cards
 window.previewScript = (index) => {
-    let filteredData = [...scrapedData];
+    let filtered = [...scrapedData];
     const filter = filterSelect.value;
-    const searchTerm = searchInput.value.toLowerCase();
+    const search = searchInput.value.toLowerCase();
     
-    if (filter === 'external') filteredData = filteredData.filter(s => s.type === 'external');
-    if (filter === 'inline') filteredData = filteredData.filter(s => s.type === 'inline');
-    if (searchTerm) {
-        filteredData = filteredData.filter(s => {
-            const urlMatch = s.src && s.src.toLowerCase().includes(searchTerm);
-            const contentMatch = s.content && s.content.toLowerCase().includes(searchTerm);
-            return urlMatch || contentMatch;
-        });
+    if (filter === 'external') filtered = filtered.filter(s => s.type === 'external');
+    if (filter === 'inline') filtered = filtered.filter(s => s.type === 'inline');
+    if (search) {
+        filtered = filtered.filter(s => 
+            (s.src && s.src.toLowerCase().includes(search)) ||
+            (s.content && s.content.toLowerCase().includes(search))
+        );
     }
     
-    const script = filteredData[index];
+    const script = filtered[index];
     if (script) {
-        currentModalScript = script.content || (script.type === 'external' ? `// External Script\n// URL: ${script.src}\n// Konten tidak tersedia, coba fetch langsung` : '// Kosong');
+        currentModalScript = script.content || (script.type === 'external' ? `// External Script\n// URL: ${script.src}` : '// Kosong');
         modalContent.querySelector('code').textContent = currentModalScript;
         modal.style.display = 'flex';
     }
 };
 
 window.copySingleScript = (index) => {
-    let filteredData = [...scrapedData];
+    let filtered = [...scrapedData];
     const filter = filterSelect.value;
-    const searchTerm = searchInput.value.toLowerCase();
+    const search = searchInput.value.toLowerCase();
     
-    if (filter === 'external') filteredData = filteredData.filter(s => s.type === 'external');
-    if (filter === 'inline') filteredData = filteredData.filter(s => s.type === 'inline');
-    if (searchTerm) {
-        filteredData = filteredData.filter(s => {
-            const urlMatch = s.src && s.src.toLowerCase().includes(searchTerm);
-            const contentMatch = s.content && s.content.toLowerCase().includes(searchTerm);
-            return urlMatch || contentMatch;
-        });
+    if (filter === 'external') filtered = filtered.filter(s => s.type === 'external');
+    if (filter === 'inline') filtered = filtered.filter(s => s.type === 'inline');
+    if (search) {
+        filtered = filtered.filter(s => 
+            (s.src && s.src.toLowerCase().includes(search)) ||
+            (s.content && s.content.toLowerCase().includes(search))
+        );
     }
     
-    const script = filteredData[index];
+    const script = filtered[index];
     if (script) {
         const content = script.content || (script.type === 'external' ? `// URL: ${script.src}` : '');
         copyToClipboard(content, 'Script tersalin!');
     }
 };
 
-// Copy All Scripts
 function copyAllScripts() {
     let allContent = '';
     scrapedData.forEach((script, i) => {
@@ -360,7 +436,6 @@ function copyAllScripts() {
     copyToClipboard(allContent, `${scrapedData.length} script tersalin!`);
 }
 
-// Download TXT
 function downloadTXT() {
     let content = 'ZEX WEB SCRAPER - Script Extraction Report\n';
     content += `URL: ${urlInput.value}\n`;
@@ -384,7 +459,6 @@ function downloadTXT() {
     showNotification('File TXT siap download!');
 }
 
-// Download JSON
 function downloadJSON() {
     const exportData = {
         url: urlInput.value,
@@ -402,7 +476,7 @@ function downloadJSON() {
     showNotification('File JSON siap download!');
 }
 
-// History Functions
+// ========== HISTORY ==========
 function saveToHistory(url) {
     let history = JSON.parse(localStorage.getItem('scrapeHistory') || '[]');
     history = history.filter(h => h !== url);
@@ -438,7 +512,7 @@ function clearHistory() {
     showNotification('History dibersihkan!');
 }
 
-// Modal Functions
+// ========== MODAL ==========
 function closeModal() {
     modal.style.display = 'none';
 }
@@ -451,7 +525,7 @@ modalCopyBtn.addEventListener('click', () => {
     copyToClipboard(currentModalScript, 'Kode tersalin!');
 });
 
-// Event Listeners
+// ========== EVENT LISTENERS ==========
 scrapeBtn.addEventListener('click', scrapeWebsite);
 urlInput.addEventListener('keypress', (e) => {
     if (e.key === 'Enter') scrapeWebsite();
@@ -468,12 +542,7 @@ downloadTxtBtn.addEventListener('click', downloadTXT);
 downloadJsonBtn.addEventListener('click', downloadJSON);
 clearHistoryBtn.addEventListener('click', clearHistory);
 
-// Initial Load
+// ========== INIT ==========
 loadHistory();
-
-// Enter key for search
-searchInput.addEventListener('keypress', (e) => {
-    if (e.key === 'Enter') renderCards();
-});
-
-console.log('ZEX Web Scraper Ready | XOXO Activated');
+console.log('✅ ZEX Web Scraper Ultimate Ready | XOXO Activated');
+console.log('🎯 Fitur: Centang Hijau + Blur Background + Animasi Smooth');

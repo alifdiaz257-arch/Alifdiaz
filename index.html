@@ -1,0 +1,156 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <title>ZEX Web Scraper | Script Extractor Pro</title>
+    
+    <!-- Font Awesome 6 -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css">
+    
+    <!-- Google Fonts -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Poppins:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    
+    <!-- Custom CSS -->
+    <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+    <div class="container">
+        <!-- Header -->
+        <div class="header fade-in">
+            <div class="logo">
+                <i class="fas fa-code-branch"></i>
+                <h1>ZEX Web Scraper</h1>
+            </div>
+            <p class="subtitle">Extract & Analyze JavaScript Files from Any Website</p>
+        </div>
+
+        <!-- URL Input Section -->
+        <div class="input-section fade-in-up">
+            <div class="input-group">
+                <i class="fas fa-link input-icon"></i>
+                <input type="url" id="urlInput" placeholder="https://example.com" spellcheck="false">
+                <button id="scrapeBtn" class="btn-primary">
+                    <i class="fas fa-cloud-upload-alt"></i>
+                    SCRAPE NOW
+                </button>
+            </div>
+            
+            <!-- Proxy Info -->
+            <div class="proxy-info">
+                <i class="fas fa-shield-alt"></i>
+                <span>CORS Proxy Active | allorigins.win + fallback</span>
+            </div>
+        </div>
+
+        <!-- Stats Cards -->
+        <div class="stats-container fade-in-up">
+            <div class="stat-card">
+                <i class="fas fa-code"></i>
+                <div class="stat-info">
+                    <span class="stat-label">Total Scripts</span>
+                    <span class="stat-value" id="totalScripts">0</span>
+                </div>
+            </div>
+            <div class="stat-card">
+                <i class="fas fa-external-link-alt"></i>
+                <div class="stat-info">
+                    <span class="stat-label">External</span>
+                    <span class="stat-value" id="externalCount">0</span>
+                </div>
+            </div>
+            <div class="stat-card">
+                <i class="fas fa-file-code"></i>
+                <div class="stat-info">
+                    <span class="stat-label">Inline</span>
+                    <span class="stat-value" id="inlineCount">0</span>
+                </div>
+            </div>
+        </div>
+
+        <!-- Filter & Search Bar -->
+        <div class="controls-section fade-in-up">
+            <div class="filter-group">
+                <label><i class="fas fa-filter"></i> Filter:</label>
+                <select id="filterSelect">
+                    <option value="all">📋 Semua Script</option>
+                    <option value="external">🔗 External Only</option>
+                    <option value="inline">📝 Inline Only</option>
+                </select>
+            </div>
+            
+            <div class="search-group">
+                <i class="fas fa-search"></i>
+                <input type="text" id="searchInput" placeholder="Cari script (URL atau isi kode)...">
+                <button id="clearSearchBtn" class="btn-icon">
+                    <i class="fas fa-times"></i>
+                </button>
+            </div>
+            
+            <div class="action-group">
+                <button id="copyAllBtn" class="btn-secondary">
+                    <i class="fas fa-copy"></i> Copy All
+                </button>
+                <button id="downloadTxtBtn" class="btn-secondary">
+                    <i class="fas fa-file-alt"></i> TXT
+                </button>
+                <button id="downloadJsonBtn" class="btn-secondary">
+                    <i class="fas fa-database"></i> JSON
+                </button>
+            </div>
+        </div>
+
+        <!-- History Section -->
+        <div class="history-section fade-in-up">
+            <div class="history-header">
+                <i class="fas fa-history"></i>
+                <span>Recent Scrapes</span>
+                <button id="clearHistoryBtn" class="btn-clear">
+                    <i class="fas fa-trash-alt"></i> Clear
+                </button>
+            </div>
+            <div id="historyList" class="history-list"></div>
+        </div>
+
+        <!-- Progress & Status -->
+        <div class="progress-section" id="progressSection" style="display: none;">
+            <div class="status-text" id="statusText">Membuka koneksi...</div>
+            <div class="progress-bar-container">
+                <div class="progress-bar" id="progressBar"></div>
+            </div>
+            <div class="loading-spinner" id="loadingSpinner">
+                <i class="fas fa-spinner fa-spin"></i> Processing...
+            </div>
+        </div>
+
+        <!-- Results Container -->
+        <div id="resultsContainer" class="results-container"></div>
+    </div>
+
+    <!-- Modal Preview -->
+    <div id="modal" class="modal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h3><i class="fas fa-eye"></i> Script Preview</h3>
+                <button class="modal-close" id="modalCloseBtn">&times;</button>
+            </div>
+            <div class="modal-body">
+                <pre id="modalContent"><code></code></pre>
+            </div>
+            <div class="modal-footer">
+                <button id="modalCopyBtn" class="btn-primary">
+                    <i class="fas fa-copy"></i> Copy
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Notification Toast -->
+    <div id="notification" class="notification">
+        <i class="fas fa-check-circle"></i>
+        <span id="notificationMsg">Tersalin!</span>
+    </div>
+
+    <script src="js/scraper.js"></script>
+</body>
+</html>
